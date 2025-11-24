@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepMotion: High-Fidelity Human Motion Prediction</title>
+    <!-- 引入 Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+    <!-- 引入图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* ================= ROOT VARIABLES ================= */
+        :root {
+            --primary-color: #2563eb; 
+            --text-color: #1f2937;
+            --bg-color: #ffffff;
+            --secondary-bg: #f8fafc;
+            --accent-color: #3b82f6;
+            --max-width: 1000px;
+            --transition-speed: 0.6s;
+        }
+
+        /* ================= GLOBAL STYLES ================= */
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        a { text-decoration: none; color: inherit; transition: color 0.2s; }
+        a:hover { color: var(--primary-color); }
+
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* ================= SCROLL ANIMATIONS ================= */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all var(--transition-speed) ease-out;
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ================= HEADER ================= */
+        header {
+            padding: 60px 0 40px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: -webkit-linear-gradient(45deg, #111, #444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .authors {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+        
+        .authors span { margin: 0 8px; }
+        .authors a { color: var(--primary-color); font-weight: 500; }
+
+        .affiliations {
+            font-size: 0.95rem;
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        /* ================= BUTTONS ================= */
+        .link-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 20px;
+            background: #111;
+            color: #fff;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #333;
+        }
+        .btn-secondary:hover { background: #cbd5e1; color: #000; }
+
+        /* ================= TEASER (COMPARISON SLIDER) ================= */
+        /* 这是一个常用的 Before/After 滑块，非常适合展示效果提升 */
+        .teaser-section {
+            margin-bottom: 60px;
+            position: relative;
+        }
+
+        .comp-container {
+            position: relative;
+            width: 100%;
+            height: 500px; /* 高度可调 */
+            overflow: hidden;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            background: #000;
+        }
+
+        .comp-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        /* 上层图片容器 (After) */
+        .img-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%; /* 初始位置 */
+            height: 100%;
+            overflow: hidden;
+            z-index: 2;
+            border-right: 2px solid #fff;
+        }
+
+        /* 标签 */
+        .label {
+            position: absolute;
+            top: 20px;
+            padding: 5px 12px;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            font-size: 0.8rem;
+            border-radius: 4px;
+            font-weight: bold;
+            z-index: 3;
+        }
+        .label-before { right: 20px; }
+        .label-after { left: 20px; }
+
+        /* 滑块手柄 */
+        .slider-handle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: white;
+            border-radius: 50%;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            cursor: col-resize;
+            pointer-events: none; /* 让鼠标事件穿透到父容器处理 */
+        }
+
+        .teaser-caption {
+            margin-top: 15px;
+            text-align: justify;
+            color: #555;
+            font-size: 0.95rem;
+        }
+
+        /* ================= SECTIONS ================= */
+        .section-title {
+            text-align: center;
+            font-size: 2rem;
+            margin: 60px 0 30px;
+            position: relative;
+            display: inline-block;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .section-title::after {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 3px;
+            background: var(--primary-color);
+            margin: 10px auto 0;
+            border-radius: 2px;
+        }
+
+        .abstract-content {
+            background: var(--secondary-bg);
+            padding: 40px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            text-align: justify;
+            font-family: 'Lora', serif; 
+        }
+
+        /* ================= METHOD / PIPELINE ================= */
+        .pipeline-img {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid #eee;
+            margin-bottom: 10px;
+        }
+
+        /* ================= RESULTS GRID ================= */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .result-item {
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 16/9;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 
+                0 8px 20px -6px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+
+        .result-item img, .result-item video, .result-item canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.9;
+            transition: opacity 0.3s;
+        }
+
+        .loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            font-size: 16px;
+            font-weight: bold;
+
+            z-index: 10;
+
+            backdrop-filter: blur(2px);
+        }
+                        
+        .result-item:hover img { opacity: 1; }
+
+        /* ================= CITATION ================= */
+        .citation {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            position: relative;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        
+        .copy-btn:hover { background: rgba(255,255,255,0.2); }
+
+        footer {
+            text-align: center;
+            padding: 40px 0;
+            color: #888;
+            font-size: 0.9rem;
+            margin-top: 40px;
+            border-top: 1px solid #eee;
+        }
+
+        /* Mobile Tweaks */
+        @media (max-width: 768px) {
+            h1 { font-size: 2rem; }
+            .comp-container { height: 300px; }
+        }
+    </style>
+
+    <!-- Import Three.js from CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- Header Section -->
+    <div class="container">
+        <header class="reveal">
+            <h1>Deep Learning for <br>High-Fidelity Human Motion Prediction</h1>
+            
+            <div class="authors">
+                <a href="#">Xiaogang Peng</a><sup>1</sup>, 
+                <a href="#">Huaizu Jiang</a><sup>1</sup>
+            </div>
+
+            <div class="affiliations">
+                <span>1. Northeastern University</span> &nbsp;&nbsp;
+                <span>2. Northeastern University</span>
+            </div>
+
+            <div class="link-buttons">
+                <a href="#" class="btn"><i class="fa-solid fa-file-pdf"></i> Paper</a>
+                <a href="#" class="btn"><i class="fa-brands fa-github"></i> Code</a>
+                <a href="#" class="btn btn-secondary"><i class="fa-solid fa-database"></i> Dataset</a>
+                <a href="#" class="btn btn-secondary"><i class="fa-brands fa-youtube"></i> Video</a>
+            </div>
+        </header>
+
+        <!-- Teaser Section: Interactive Comparison -->
+        <section class="teaser-section reveal">
+            <div class="comp-container" id="comparisonBox">
+                <!-- 底图 (Before / Ground Truth / Input) -->
+                <!-- 这里使用占位符图片，请替换为你的真实图片路径 -->
+                <img src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/uv_grid_opengl.jpg" class="comp-img" alt="Before">
+                <div class="label label-before">Previous Method</div>
+
+                <!-- 顶图 (After / Ours) -->
+                <div class="img-overlay" id="overlay">
+                    <!-- 注意：这两张图片必须尺寸完全一致 -->
+                    <img src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/disturb.jpg" class="comp-img" alt="After">
+                    <div class="label label-after" style="left: unset; right: 20px;">Our Method</div>
+                </div>
+
+                <!-- 滑块手柄 -->
+                <div class="slider-handle" id="handle">
+                    <i class="fa-solid fa-arrows-left-right"></i>
+                </div>
+            </div>
+            <div class="teaser-caption">
+                <strong>Figure 1: Teaser Result.</strong> Move the slider to compare the results. Our method (Left) generates significantly more detailed meshes compared to the State-of-the-Art (Right). The motion is smooth and temporally consistent.
+            </div>
+        </section>
+
+        <!-- Abstract -->
+        <section class="reveal">
+            <h2 class="section-title">Abstract</h2>
+            <div class="abstract-content">
+                <p>
+                    Human motion prediction is a fundamental task in computer vision and robotics. Existing methods often struggle with long-term temporal consistency and suffer from motion collapse. In this paper, we propose a novel Transformer-based architecture that effectively models the spatio-temporal dependencies of human skeletal data. By introducing a hierarchical attention mechanism and a physics-informed loss function, our model generates highly realistic and diverse motion sequences. Experiments on Human3.6M and AMASS datasets demonstrate that our approach outperforms current state-of-the-art methods by a significant margin in terms of both accuracy and visual quality.
+                </p>
+            </div>
+        </section>
+
+        <!-- Methodology -->
+        <section class="reveal">
+            <h2 class="section-title">Methodology</h2>
+            <!-- 占位图，请替换为你的架构图 pipeline.png -->
+            <div style="width: 100%; height: 300px; background: #f0f0f0; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 2px dashed #ccc; color: #888;">
+                <i class="fa-solid fa-image" style="margin-right: 10px;"></i> Insert Architecture Diagram Here
+            </div>
+            <p style="text-align: justify; margin-top: 15px;">
+                We utilize a multi-stage diffusion process combined with a kinematic chain constraint solver. The encoder maps the past motion frames into a latent space, while the decoder reconstructs the future frames conditioned on the latent vector.
+            </p>
+        </section>
+
+        <!-- Qualitative Results -->
+        <section class="reveal">
+            <h2 class="section-title">3D Viewer for Qualitative Results</h2>
+            <p style="text-align: center; margin-bottom: 20px;">Results on the AMASS Dataset (Walking, Running, Dancing)</p>
+            
+            <div class="results-grid" id ="3dviewer-container">
+                <!-- 
+                <div class="result-item">
+                    <div class="loading" id="loading-v1">Loading...</div>
+                   <canvas id="v1" ></canvas>
+                </div>
+                <div class="result-item">
+                   <div class="loading" id="loading-v2">Loading...</div>
+                   <canvas id="v2"></canvas>
+                </div>
+                <div class="result-item">
+                    <div class="loading" id="loading-v3">Loading...</div>
+                    <canvas id="v3"></canvas>
+                </div>
+                <div class="result-item">
+                    <div class="loading" id="loading-v4">Loading...</div>
+                   <canvas id="v4"></canvas>
+                </div> 
+                -->
+            </div>
+        </section>
+
+        <!-- Citation -->
+        <section class="reveal">
+            <h2 class="section-title">Citation</h2>
+            <div class="citation">
+                <button class="copy-btn" onclick="copyCitation()">Copy</button>
+                <pre id="bibtex">@inproceedings{doe2025deepmotion,
+  title={Deep Learning for Human Motion Prediction},
+  author={Doe, Jane and Smith, John and Johnson, Alice},
+  booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year={2025}
+}</pre>
+            </div>
+        </section>
+
+    </div>
+
+    <footer>
+        <p>&copy; 2025 Project Name. All rights reserved. <br> Template was initially created by Google Gemini3.</p>
+    </footer>
+
+    <!-- Logic Script -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // 必须导入
+        import { SMPLViewer } from "./SMPLViewer.js";
+        import { loadNPZ } from "./loadNPZ.js";
+
+        const asset_names = [
+            "add_ingredients_from_deep_plate_to_mixing_bowl_with_right_hand-639",
+            "add_ingredients_from_deep_plate_to_mixing_bowl_with_right_hand-639",
+            "add_ingredients_from_deep_plate_to_mixing_bowl_with_right_hand-639",
+            "add_ingredients_from_deep_plate_to_mixing_bowl_with_right_hand-639"
+        ]
+
+
+        const vis_container = document.getElementById("3dviewer-container");
+
+        asset_names.forEach((name, idx) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "result-item";
+
+            const canvas = document.createElement("canvas");
+            canvas.id = `v${idx + 1}`;
+
+            const loading_icon = document.createElement("div");
+            loading_icon.className = "loading";
+            // loading_icon.innerText = "Loading...";
+            loading_icon.id = `loading-v${idx +1}`;
+
+            const spinner = document.createElement("img");
+            spinner.src = "./assets/elements/loading.gif"; // loading spinner gif
+            spinner.style.width = "40px";
+            spinner.style.height = "40px";
+            loading_icon.appendChild(spinner);
+            
+        
+            wrapper.appendChild(loading_icon);
+            wrapper.appendChild(canvas);
+            vis_container.appendChild(wrapper);
+        });
+
+
+        // 1. Scroll Reveal Animation
+        function reveal() {
+            var reveals = document.querySelectorAll(".reveal");
+            for (var i = 0; i < reveals.length; i++) {
+                var windowHeight = window.innerHeight;
+                var elementTop = reveals[i].getBoundingClientRect().top;
+                var elementVisible = 100;
+                if (elementTop < windowHeight - elementVisible) {
+                    reveals[i].classList.add("active");
+                }
+            }
+        }
+        window.addEventListener("scroll", reveal);
+        reveal(); // Trigger once on load
+
+        // 2. Comparison Slider Logic
+        const container = document.getElementById('comparisonBox');
+        const overlay = document.getElementById('overlay');
+        const handle = document.getElementById('handle');
+
+        container.addEventListener('mousemove', function(e) {
+            moveSlider(e.clientX);
+        });
+
+        container.addEventListener('touchmove', function(e) {
+            moveSlider(e.touches[0].clientX);
+        });
+
+        function moveSlider(x) {
+            const rect = container.getBoundingClientRect();
+            let position = ((x - rect.left) / rect.width) * 100;
+            
+            if (position < 0) position = 0;
+            if (position > 100) position = 100;
+
+            overlay.style.width = position + "%";
+            handle.style.left = position + "%";
+        }
+
+        // 3. Copy Citation
+        function copyCitation() {
+            const text = document.getElementById('bibtex').innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                btn.innerText = 'Copied!';
+                setTimeout(() => btn.innerText = 'Copy', 2000);
+            });
+        }
+
+        const viewers = [];
+        asset_names.forEach((name, idx) => {
+            const canvas_name = `v${idx + 1}`;
+            const canvas = document.getElementById(canvas_name)
+            // document.body.appendChild(canvas);
+
+            const icon_name = `loading-v${idx + 1}`;
+            const loading_element = document.getElementById(icon_name);
+
+            loading_element.style.display = "flex";  //loading icon show
+
+            const viewer = new SMPLViewer(canvas, loading_element);
+            viewers.push(viewer);
+        });
+
+
+        // const ObjColors = ['#4A6375', '#6CAA89', '#FEBE67', '#C85D3D'];
+        const ObjColors = [
+                '#949391', // 浅绯红 (Light Crimson)
+                '#949391', // 虾肉色 (Shrimp)
+                '#949391', // 铁锈红 (Rust) - 稍深，但有质感
+                '#949391', // 玫瑰金 (Rose Gold)
+                '#949391'  // (可选) 稍微带一点紫的粉，增加层次
+            ];
+
+        Promise.all(
+            asset_names.map(name => 
+                    Promise.all([
+                        loadNPZ(`./assets/motions/${name}/human_mesh.npz`),
+                        loadNPZ(`./assets/motions/${name}/obj_mesh.npz`),
+                        loadNPZ(`./assets/motions/${name}/obj_faces.npz`),
+                    ])
+                )
+            ).then(allResults => {
+
+                allResults.forEach((resultPair, i) => {
+                    const viewer = viewers[i];
+
+                    const humanNPZ = resultPair[0];
+                    const objmeshNPZ   = resultPair[1];
+                    const objfacesNPZ  = resultPair[2];
+
+                    console.log("Loaded asset:", asset_names[i]);
+                    console.log("Human keys:", Object.keys(humanNPZ));
+                    console.log("Object keys:", Object.keys(objmeshNPZ));
+
+                    // viewer.setData(humanNPZ["human_mesh"], humanNPZ["human_faces"]);
+                    for (const key of Object.keys(objmeshNPZ)) {
+                        // console.log("key:", key, "value:", objmeshNPZ[key].shape);
+                        viewer.addCharacter(objmeshNPZ[key], 
+                                    objfacesNPZ[key],
+                                    ObjColors[Object.keys(objmeshNPZ).indexOf(key)]    // 颜色 (红)
+                                    );
+                    }
+
+                    viewer.addCharacter(
+                        humanNPZ["human_mesh"],       
+                        humanNPZ["human_faces"],      
+                        '#76B3D6'
+                    );
+
+                
+                });
+
+            });
+
+
+    </script>
+</body>
+</html>
